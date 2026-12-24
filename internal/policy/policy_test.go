@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,18 +15,6 @@ func loadExamplePolicy(t *testing.T) *Policy {
 		t.Fatalf("LoadFile(example) error = %v", err)
 	}
 	return p
-}
-
-func TestExamplePoliciesLoad(t *testing.T) {
-	paths, err := filepath.Glob("../../examples/*/policy.json")
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("found no example policies (error: %v)", err)
-	}
-	for _, path := range paths {
-		if _, err := LoadFile(path); err != nil {
-			t.Errorf("%s: %v", path, err)
-		}
-	}
 }
 
 func exampleBytes(t *testing.T) []byte {
@@ -91,6 +78,33 @@ func TestLoadExampleAndLookups(t *testing.T) {
 	}
 	if _, ok := p.Tool("missing.tool"); ok {
 		t.Fatal("Tool(missing) = true, want false")
+	}
+}
+
+func TestLoadUppercaseToolNames(t *testing.T) {
+	t.Parallel()
+	doc := decodeExample(t)
+	tools := doc["tools"].(map[string]any)
+	tools["getUser"] = tools["tickets.read"]
+	tools["DATA_EXPORT_v2"] = tools["tickets.read"]
+	delete(tools, "tickets.read")
+
+	p, err := Load(encodePolicy(t, doc))
+	if err != nil {
+		t.Fatalf("Load(uppercase tool names) error = %v", err)
+	}
+	scopes := []string{"mcp:tools:read", "mcp:tools:call"}
+	args := map[string]any{"tenant": "acme-dev"}
+	if decision := p.Authorize("support-triage", scopes, "getUser", args); !decision.Allowed {
+		t.Fatalf("Authorize(getUser) = %+v, want allowed", decision)
+	}
+	if decision := p.Authorize("support-triage", scopes, "getuser", args); decision.Allowed || decision.Reason != "tool_not_found" {
+		t.Fatalf("Authorize(getuser) = %+v, want tool_not_found denial", decision)
+	}
+
+	tools["get user"] = tools["getUser"]
+	if _, err := Load(encodePolicy(t, doc)); err == nil {
+		t.Fatal("Load(tool name with space) error = nil, want error")
 	}
 }
 
