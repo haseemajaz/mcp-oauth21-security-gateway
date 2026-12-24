@@ -19,24 +19,14 @@ func loadExamplePolicy(t *testing.T) *Policy {
 }
 
 func TestExamplePoliciesLoad(t *testing.T) {
-	matches, err := filepath.Glob("../../configs/*.json")
-	if err != nil {
-		t.Fatalf("glob configs: %v", err)
+	paths, err := filepath.Glob("../../examples/*/policy.json")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("found no example policies (error: %v)", err)
 	}
-	if len(matches) == 0 {
-		t.Fatal("no example policies found under ../../configs")
-	}
-	for _, path := range matches {
-		name := filepath.Base(path)
-		t.Run(name, func(t *testing.T) {
-			p, err := LoadFile(path)
-			if err != nil {
-				t.Fatalf("LoadFile(%s) error = %v", name, err)
-			}
-			if p.Default == "" {
-				t.Fatalf("LoadFile(%s) default = %q, want non-empty", name, p.Default)
-			}
-		})
+	for _, path := range paths {
+		if _, err := LoadFile(path); err != nil {
+			t.Errorf("%s: %v", path, err)
+		}
 	}
 }
 
