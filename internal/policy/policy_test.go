@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -15,6 +16,28 @@ func loadExamplePolicy(t *testing.T) *Policy {
 		t.Fatalf("LoadFile(example) error = %v", err)
 	}
 	return p
+}
+
+func TestExamplePoliciesLoad(t *testing.T) {
+	matches, err := filepath.Glob("../../configs/*.json")
+	if err != nil {
+		t.Fatalf("glob configs: %v", err)
+	}
+	if len(matches) == 0 {
+		t.Fatal("no example policies found under ../../configs")
+	}
+	for _, path := range matches {
+		name := filepath.Base(path)
+		t.Run(name, func(t *testing.T) {
+			p, err := LoadFile(path)
+			if err != nil {
+				t.Fatalf("LoadFile(%s) error = %v", name, err)
+			}
+			if p.Default == "" {
+				t.Fatalf("LoadFile(%s) default = %q, want non-empty", name, p.Default)
+			}
+		})
+	}
 }
 
 func exampleBytes(t *testing.T) []byte {
